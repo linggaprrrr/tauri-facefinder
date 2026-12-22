@@ -114,3 +114,21 @@ describe('verifyDevicePin', () => {
     expect(await verifyDevicePin('123123', { outletId: OUTLET })).toEqual({ ok: true });
   });
 });
+
+describe('verifyRecoveryPassword', () => {
+  // The real password is never written in this public repo: set
+  // RECOVERY_PASSWORD to also check that it is accepted.
+  it.runIf(process.env.RECOVERY_PASSWORD)('accepts the recovery password', async () => {
+    const { verifyRecoveryPassword } = await import('./deviceAuth');
+    expect(await verifyRecoveryPassword(process.env.RECOVERY_PASSWORD)).toEqual({ ok: true });
+  });
+
+  it('rejects anything else, behind the shared lockout', async () => {
+    const { verifyRecoveryPassword } = await import('./deviceAuth');
+    expect(await verifyRecoveryPassword('not-it')).toMatchObject({ ok: false, reason: 'wrong' });
+    // Shares the PIN lockout: no free guessing of the recovery password.
+    verifyOutletPin.mockRejectedValue(apiError(401));
+    for (let i = 0; i < 5; i++) await verifyDevicePin('000001', { outletId: OUTLET });
+    expect(await verifyRecoveryPassword('not-it')).toMatchObject({ ok: false, reason: 'locked' });
+  });
+});

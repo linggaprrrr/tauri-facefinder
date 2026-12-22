@@ -147,6 +147,24 @@ export async function verifyDevicePin(pin, { outletId } = {}) {
   return fail('wrong');
 }
 
+// Master recovery password for a forgotten PIN or a PIN that keeps failing.
+// Only its SHA-256 ships, so it isn't greppable in the bundle — but it is the
+// same on every kiosk and unsalted, so anyone with the bundle can brute-force a
+// dictionary-ish password offline. Change it here and re-release if it leaks.
+const RECOVERY_SHA256 = 'da83179345cf586b7461318293d11b3f7b2b4e936ed0dd9bcf179960531b3289';
+
+/** @returns {Promise<{ok: boolean, reason?: 'locked'|'wrong', retryMs?: number}>} */
+export async function verifyRecoveryPassword(password) {
+  // Same lockout as the PIN, so the recovery password can't be guessed freely.
+  const retryMs = lockoutRemainingMs();
+  if (retryMs > 0) return { ok: false, reason: 'locked', retryMs };
+  const bits = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(password));
+  const hex = [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  if (hex !== RECOVERY_SHA256) return fail('wrong');
+  registerSuccess();
+  return { ok: true };
+}
+
 // ponytail: test seam — resets the module-level lockout between cases.
 export function __resetLockoutForTest() {
   attempts = 0;

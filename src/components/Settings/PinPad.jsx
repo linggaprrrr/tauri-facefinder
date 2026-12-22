@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Delete, LoaderCircle } from 'lucide-react';
 import { useLang } from '../../i18n/LanguageContext';
-import { verifyDevicePin, lockoutRemainingMs, PIN_LENGTH } from '../../utils/deviceAuth';
+import { verifyDevicePin, verifyRecoveryPassword, lockoutRemainingMs, PIN_LENGTH } from '../../utils/deviceAuth';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', null, '0', 'del'];
 
@@ -13,6 +13,9 @@ export default function PinPad({ outletId, onSuccess }) {
   const [pin, setPin] = useState('');
   const [status, setStatus] = useState('idle'); // idle | checking | wrong | locked | no-pin
   const [retryS, setRetryS] = useState(0);
+  // Forgot-PIN path: a typed recovery password instead of the keypad.
+  const [recovery, setRecovery] = useState(false);
+  const [recoveryPw, setRecoveryPw] = useState('');
 
   const locked = status === 'locked' && retryS > 0;
 
@@ -28,14 +31,13 @@ export default function PinPad({ outletId, onSuccess }) {
     return () => clearInterval(id);
   }, [status]);
 
-  const submit = useCallback(async (value) => {
-    setStatus('checking');
-    const result = await verifyDevicePin(value, { outletId });
+  const handleResult = useCallback((result) => {
     if (result.ok) {
       onSuccess();
       return;
     }
     setPin('');
+    setRecoveryPw('');
     if (result.reason === 'locked') {
       setRetryS(Math.ceil((result.retryMs ?? 0) / 1000));
       setStatus('locked');
@@ -46,7 +48,26 @@ export default function PinPad({ outletId, onSuccess }) {
     } else {
       setStatus('wrong');
     }
-  }, [outletId, onSuccess]);
+  }, [onSuccess]);
+
+  const submit = useCallback(async (value) => {
+    setStatus('checking');
+    handleResult(await verifyDevicePin(value, { outletId }));
+  }, [outletId, handleResult]);
+
+  async function submitRecovery(e) {
+    e.preventDefault();
+    if (!recoveryPw || locked || status === 'checking') return;
+    setStatus('checking');
+    handleResult(await verifyRecoveryPassword(recoveryPw));
+  }
+
+  function toggleRecovery() {
+    setRecovery((r) => !r);
+    setPin('');
+    setRecoveryPw('');
+    if (status !== 'locked') setStatus('idle');
+  }
 
   const press = useCallback((key) => {
     if (locked || status === 'checking') return;
@@ -67,23 +88,45 @@ export default function PinPad({ outletId, onSuccess }) {
   // Physical numeric keypads are common on serviced kiosks — accept them too
   // rather than forcing staff onto the touchscreen.
   useEffect(() => {
+    if (recovery) return; // digits typed into the password field aren't PIN presses
     function onKey(e) {
       if (/^[0-9]$/.test(e.key)) press(e.key);
       else if (e.key === 'Backspace') press('del');
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [press]);
+  }, [press, recovery]);
 
   return (
     // Sized to fit the modal's 65vh body without scrolling, down to a phone
     // viewport — a keypad you have to scroll to reach is a broken keypad.
     <div className="flex flex-col items-center gap-4">
       <p className="text-sm text-center" style={{ color: 'var(--color-neutral-600)' }}>
-        {t('settings.pinHint')}
+        {recovery ? t('settings.recoveryHint') : t('settings.pinHint')}
       </p>
 
-      {/* Filled/empty dots — the PIN itself is never rendered. */}
+      {recovery ? (
+        <form onSubmit={submitRecovery} className="w-full max-w-xs flex flex-col gap-3">
+          <input
+            type="password"
+            autoFocus
+            value={recoveryPw}
+            onChange={(e) => { setRecoveryPw(e.target.value); if (status === 'wrong') setStatus('idle'); }}
+            placeholder={t('settings.recoveryPlaceholder')}
+            disabled={locked}
+            className="w-full px-4 py-3 rounded-xl border text-base outline-none"
+            style={{ borderColor: status === 'wrong' ? 'var(--color-error)' : 'var(--color-neutral-200)' }}
+          />
+          <button
+            type="submit"
+            disabled={!recoveryPw || locked || status === 'checking'}
+            className="btn-primary w-full py-3 rounded-xl font-semibold disabled:opacity-50"
+          >
+            {t('settings.recoverySubmit')}
+          </button>
+        </form>
+      ) : (
+      /* Filled/empty dots — the PIN itself is never rendered. */
       <div
         className={`flex gap-3 ${status === 'wrong' || status === 'no-pin' || status === 'unknown-outlet' ? 'pin-shake' : ''}`}
         role="status"
@@ -104,13 +147,14 @@ export default function PinPad({ outletId, onSuccess }) {
           />
         ))}
       </div>
+      )}
 
       <div className="h-5 flex items-center">
         {status === 'checking' && (
           <LoaderCircle size={18} className="animate-spin" style={{ color: 'var(--color-neutral-600)' }} />
         )}
         {status === 'wrong' && (
-          <p className="text-sm font-semibold" style={{ color: 'var(--color-error)' }}>{t('settings.pinWrong')}</p>
+          <p className="text-sm font-semibold" style={{ color: 'var(--color-error)' }}>{t(recovery ? 'settings.recoveryWrong' : 'settings.pinWrong')}</p>
         )}
         {status === 'no-pin' && (
           <p className="text-sm font-semibold" style={{ color: 'var(--color-error)' }}>{t('settings.pinNotSynced')}</p>
@@ -125,6 +169,7 @@ export default function PinPad({ outletId, onSuccess }) {
         )}
       </div>
 
+      {!recovery && (
       <div className="grid grid-cols-3 gap-2.5" style={{ opacity: locked ? 0.4 : 1 }}>
         {KEYS.map((key) => key === null ? <span key="gap" /> : (
           <button
@@ -146,6 +191,16 @@ export default function PinPad({ outletId, onSuccess }) {
           </button>
         ))}
       </div>
+      )}
+
+      <button
+        type="button"
+        onClick={toggleRecovery}
+        className="text-sm font-semibold underline"
+        style={{ color: 'var(--color-primary)' }}
+      >
+        {recovery ? t('settings.backToPin') : t('settings.forgotPin')}
+      </button>
     </div>
   );
 }
