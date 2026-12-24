@@ -1,8 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Face Finder Kasir",
-  "version": "1.1.5",
-  "identifier": "com.ownize.facefinder",
+  "version": "1.2.0",
+  "identifier": "com.ownize.facefinder.kasir",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:5173",
@@ -27,13 +27,14 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDVCQzlCMUEzQ0FGMUU2NDMKUldSRDV2SEtvN0hKV3doWG5FN05EUkdpS25wR1NiY0NBUHRoSWhiOThLTTNlS0YrdGFoTmVIQ0cK",
       "endpoints": [
-        "https://github.com/linggaprrrr/tauri-facefinder/releases/latest/download/latest.json"
+        "https://github.com/linggaprrrr/tauri-facefinder/releases/download/kasir-latest/latest.json"
       ]
     }
   },
   "bundle": {
     "active": true,
     "targets": "all",
+    "createUpdaterArtifacts": true,
     "macOS": {
       "entitlements": "./entitlements.plist",
       "infoPlist": "./info.plist"

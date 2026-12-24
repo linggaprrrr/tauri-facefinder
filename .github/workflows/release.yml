@@ -1,29 +1,31 @@
-name: Release
+name: Release Kasir
 
+# Face Finder Kasir shares this repo with Ownize AI Studio, whose kiosks
+# auto-update from releases/latest. Kasir must never become "latest": it uses
+# its own tag prefix, publishes prereleases, and serves its updater manifest
+# from the fixed `kasir-latest` release instead.
 on:
   push:
     tags:
-      - 'v*'
+      - 'kasir-v*'
+
+# Two tags at once would race on the kasir-latest manifest.
+concurrency: release-kasir
 
 jobs:
   release:
     permissions:
       contents: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: macos-latest
-            args: '--target aarch64-apple-darwin'
-          - platform: macos-latest
-            args: '--target x86_64-apple-darwin'
-          - platform: windows-latest
-            args: ''
-
-    runs-on: ${{ matrix.platform }}
+    runs-on: windows-latest
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Tag must match the app version
+        shell: bash
+        run: |
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          [ "$GITHUB_REF_NAME" = "kasir-v$version" ] || { echo "::error::tag $GITHUB_REF_NAME != kasir-v$version"; exit 1; }
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -32,11 +34,9 @@ jobs:
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - name: Install frontend deps
-        run: npm install
+        run: npm ci
 
       - name: Build & release
         uses: tauri-apps/tauri-action@v0
@@ -45,11 +45,20 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
-
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: 'Face Finder ${{ github.ref_name }}'
+          releaseName: 'Face Finder Kasir ${{ github.ref_name }}'
           releaseBody: 'See the assets below to download this version.'
           releaseDraft: false
-          prerelease: false
-          args: ${{ matrix.args }}
+          prerelease: true
+
+      - name: Point the Kasir updater at this version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$GITHUB_REF_NAME" -p latest.json
+          gh release view kasir-latest > /dev/null 2>&1 || gh release create kasir-latest \
+            --prerelease --target "$GITHUB_SHA" --title 'Face Finder Kasir updater' \
+            --notes 'Updater manifest for Face Finder Kasir. Do not delete.'
+          gh release upload kasir-latest latest.json --clobber
