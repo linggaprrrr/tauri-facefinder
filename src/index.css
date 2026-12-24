@@ -188,8 +188,8 @@ button:focus-visible {
     rgba(251, 165, 25, 0.3),
     transparent
   );
-  animation: scanMove 1.6s linear infinite;
-  will-change: transform;
+  /* Finite: one endless sweep per photo kept low-spec PCs busy. forwards parks it out of view. */
+  animation: scanMove 1.6s linear 3 forwards;
 }
 
 @keyframes scanMove {
