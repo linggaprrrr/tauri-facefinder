@@ -96,7 +96,7 @@ function Layout() {
       {showSettings && (
         <SettingsModal
           forced={forced}
-          onClose={() => { if (!forced) setShowSettings(false); }}
+          onClose={() => setShowSettings(false)}
         />
       )}
       {showAbout && <AboutModal onClose={() => setShowAbout(false)} />}
