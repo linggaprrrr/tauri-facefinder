@@ -20,7 +20,8 @@ const initialState = {
 function reducer(state, action) {
   switch (action.type) {
     case 'SET_PHOTOS':
-      return { ...state, photos: action.payload };
+      // New scan = new customer: never carry over the previous selection.
+      return { ...state, photos: action.payload, selectedPhotos: [] };
     case 'TOGGLE_PHOTO': {
       const exists = state.selectedPhotos.some((p) => p.id === action.payload.id);
       return {
