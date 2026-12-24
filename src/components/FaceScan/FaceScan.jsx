@@ -1,7 +1,6 @@
-import { useState, useCallback } from 'react';
+import { useRef, useState } from 'react';
 import Webcam from 'react-webcam';
 import { useNavigate } from 'react-router-dom';
-import { useCamera } from '../../hooks/useCamera';
 import { useApp } from '../../store/AppContext';
 import { scanFace } from '../../api/mockApi';
 import LoadingSpinner from '../common/LoadingSpinner';
@@ -11,24 +10,23 @@ import FaceOverlay from './FaceOverlay';
 const VIDEO_CONSTRAINTS = { width: 640, height: 480, facingMode: 'user' };
 
 export default function FaceScan() {
-  const { webcamRef, capture } = useCamera();
+  const webcamRef = useRef(null);
   const { dispatch } = useApp();
   const navigate = useNavigate();
   const [status, setStatus] = useState('idle'); // idle | scanning | error
 
-  const handleCapture = useCallback(async () => {
-    const image = capture();
+  async function handleCapture() {
+    const image = webcamRef.current?.getScreenshot();
     if (!image) return;
     setStatus('scanning');
-    dispatch({ type: 'SET_CAPTURED_FACE', payload: image });
     try {
-      const result = await scanFace(image);
-      dispatch({ type: 'SET_PHOTOS', payload: result.photos });
+      const photos = await scanFace(image);
+      dispatch({ type: 'SET_PHOTOS', payload: photos });
       navigate('/gallery');
     } catch {
       setStatus('error');
     }
-  }, [capture, dispatch, navigate]);
+  }
 
   return (
     <div className="flex flex-col items-center gap-8 w-full max-w-2xl mx-auto py-10">

@@ -1,8 +1,7 @@
-import { useMemo, useState } from 'react';
+import { memo, useState } from 'react';
 
 const FALLBACK_RATIO = 1;
 const OVERLAY_MIN_SIZE = 12;
-
 
 function toFiniteNumber(value) {
   const parsed = Number(value);
@@ -11,7 +10,6 @@ function toFiniteNumber(value) {
 
 function extractBoundingBox(rawBox) {
   if (!rawBox) return null;
-
 
   if (Array.isArray(rawBox)) {
     if (rawBox.length >= 4) {
@@ -51,10 +49,12 @@ function normalizeBoundingBox(rawBox, dimensions) {
     box.x >= 0 && box.y >= 0 && box.width > 0 && box.height > 0 &&
     box.x <= 1 && box.y <= 1 && box.width <= 1 && box.height <= 1;
 
-  const left = usesNormalizedCoordinates ? box.x * 100 : (box.x / dimensions.width) * 100;
-  const top = usesNormalizedCoordinates ? box.y * 100 : (box.y / dimensions.height) * 100;
-  const width = usesNormalizedCoordinates ? box.width * 100 : (box.width / dimensions.width) * 100;
-  const height = usesNormalizedCoordinates ? box.height * 100 : (box.height / dimensions.height) * 100;
+  const unitW = usesNormalizedCoordinates ? 1 : dimensions.width;
+  const unitH = usesNormalizedCoordinates ? 1 : dimensions.height;
+  const left = (box.x / unitW) * 100;
+  const top = (box.y / unitH) * 100;
+  const width = (box.width / unitW) * 100;
+  const height = (box.height / unitH) * 100;
 
   const clampedLeft = Math.min(Math.max(left, 0), 100);
   const clampedTop = Math.min(Math.max(top, 0), 100);
@@ -71,26 +71,14 @@ function normalizeBoundingBox(rawBox, dimensions) {
   };
 }
 
-export default function PhotoCard({
-  photo,
-  aspectRatio,
-  selected,
-  onPreview,
-  onRatioChange,
-  onToggle,
-}) {
+function PhotoCard({ photo, selected, onPreview, onToggle }) {
   const [loaded, setLoaded] = useState(false);
   const [imageDimensions, setImageDimensions] = useState({ width: 0, height: 0 });
-  const resolvedAspectRatio = aspectRatio || FALLBACK_RATIO;
-  const boundingBoxStyle = useMemo(
-    () => normalizeBoundingBox(photo.bounding_box, imageDimensions),
-    [photo.bounding_box, imageDimensions]
-  );
+  const aspectRatio = imageDimensions.width / imageDimensions.height || FALLBACK_RATIO;
+  const boundingBoxStyle = normalizeBoundingBox(photo.bounding_box, imageDimensions);
 
   return (
-    <div
-      className="mb-4 break-inside-avoid"
-    >
+    <div className="mb-4 break-inside-avoid">
       <div
         className="relative rounded-lg overflow-hidden cursor-pointer select-none transition-all duration-200"
         style={{
@@ -98,7 +86,7 @@ export default function PhotoCard({
           outline: selected ? '3px solid var(--color-primary)' : '3px solid transparent',
           outlineOffset: '2px',
           transform: selected ? 'scale(1.03)' : 'scale(1)',
-          aspectRatio: `${resolvedAspectRatio}`,
+          aspectRatio: aspectRatio,
           background: 'var(--color-neutral-100)',
           width: '100%',
           maxWidth: '22rem',
@@ -118,12 +106,10 @@ export default function PhotoCard({
           src={photo.thumbnail}
           alt="Photo"
           className="absolute inset-0 block h-full w-full object-cover"
-          loading="lazy"
           onLoad={(event) => {
             const { naturalWidth, naturalHeight } = event.currentTarget;
             if (naturalWidth && naturalHeight) {
               setImageDimensions({ width: naturalWidth, height: naturalHeight });
-              onRatioChange(photo.id, naturalWidth / naturalHeight);
             }
             setLoaded(true);
           }}
@@ -156,23 +142,22 @@ export default function PhotoCard({
             background: selected ? 'var(--color-primary)' : 'rgba(255,255,255,0.75)',
             color: selected ? '#fff' : 'var(--color-neutral-500)',
             border: selected ? 'none' : '1.5px solid rgba(0,0,0,0.15)',
-            backdropFilter: 'blur(4px)',
+            backdropFilter: selected ? 'none' : 'blur(4px)',
           }}
           onClick={(e) => { e.stopPropagation(); onToggle(photo); }}
         >
           ✓
         </button>
 
-        {/* Bottom bar: price */}
+        {/* Bottom shade */}
         <div
-          className="absolute bottom-0 inset-x-0 flex items-center p-3"
+          className="absolute bottom-0 inset-x-0 h-6"
           style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.72) 0%, transparent 100%)' }}
-        >
-          <span className="text-white text-sm font-bold">
-            
-          </span>
-        </div>
+        />
       </div>
     </div>
   );
 }
+
+// memo: a toggle or preview step re-renders one card, not the whole grid.
+export default memo(PhotoCard);

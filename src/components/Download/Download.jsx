@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { useApp } from '../../store/AppContext';
 import ownizeLogo from '../../assets/ownize_logo.png';
 import Button from '../common/Button';
@@ -21,10 +21,7 @@ export default function Download() {
   const { selectedPhotos } = state;
   const [downloading, setDownloading] = useState({});
 
-  if (!selectedPhotos.length) {
-    navigate('/');
-    return null;
-  }
+  if (!selectedPhotos.length) return <Navigate to="/" replace />;
 
   function handleRestart() {
     dispatch({ type: 'RESET' });
@@ -97,7 +94,7 @@ export default function Download() {
                   {photo.filename ?? `Foto ${i + 1}`}
                 </p>
                 <p className="text-xs mt-0.5" style={{ color: 'var(--color-neutral-400)' }}>
-                  {photo.outlet_name ?? ''}
+                  {photo.outlet_name}
                 </p>
               </div>
               <button
@@ -126,7 +123,7 @@ export default function Download() {
         )}
       </div>
 
-      <Button size="xl" onClick={handleRestart} className="w-full max-w-xs">
+      <Button onClick={handleRestart} className="w-full max-w-xs">
         Scan Baru
       </Button>
     </div>

@@ -3,6 +3,7 @@ import { getVersion, getName } from '@tauri-apps/api/app';
 import { check } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
 import ownizeLogo from '../../assets/ownize_logo.png';
+import Modal from '../common/Modal';
 
 const STATUS = { IDLE: 'idle', CHECKING: 'checking', UP_TO_DATE: 'up_to_date', AVAILABLE: 'available', INSTALLING: 'installing', ERROR: 'error' };
 
@@ -53,113 +54,92 @@ export default function AboutModal({ onClose }) {
   const installing = status === STATUS.INSTALLING;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center"
-      style={{ background: 'rgba(0,0,0,0.55)' }}
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-    >
-      <div className="w-full max-w-sm rounded-2xl overflow-hidden shadow-xl" style={{ background: '#fff' }}>
-        {/* Header */}
+    <Modal title="Tentang Aplikasi" onClose={onClose}>
+      {/* Body */}
+      <div className="px-6 py-6 flex flex-col gap-5">
+        {/* App identity */}
+        <div className="flex items-center gap-4">
+          <div className="w-16 h-16 flex items-center justify-center shrink-0">
+            <img src={ownizeLogo} alt="Ownize" className="w-full h-full object-contain" />
+          </div>
+          <div>
+            <p className="font-black text-2xl leading-tight" style={{ color: 'var(--color-primary)' }}>
+              {appName}
+            </p>
+            <p className="text-sm" style={{ color: 'var(--color-neutral-500)' }}>by Ownize</p>
+          </div>
+        </div>
+
+        {/* Info rows */}
         <div
-          className="flex items-center justify-between px-6 py-4"
-          style={{ background: 'var(--color-primary)', color: '#fff' }}
+          className="rounded-xl divide-y text-sm"
+          style={{ background: 'var(--color-neutral-50)', borderColor: 'var(--color-neutral-100)' }}
         >
-          <span className="font-bold text-xl">Tentang Aplikasi</span>
-          <button
-            onClick={onClose}
-            className="text-white opacity-70 hover:opacity-100 text-2xl leading-none"
-            aria-label="Tutup"
-          >
-            ×
-          </button>
+          <InfoRow label="Versi" value={`v${appVersion}`} />
+          <InfoRow label="Platform" value="Desktop (Tauri)" />
         </div>
 
-        {/* Body */}
-        <div className="px-6 py-6 flex flex-col gap-5">
-          {/* App identity */}
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 flex items-center justify-center shrink-0">
-              <img src={ownizeLogo} alt="Ownize" className="w-full h-full object-contain" />
-            </div>
-            <div>
-              <p className="font-black text-2xl leading-tight" style={{ color: 'var(--color-primary)' }}>
-                {appName}
-              </p>
-              <p className="text-sm" style={{ color: 'var(--color-neutral-500)' }}>by Ownize</p>
-            </div>
-          </div>
-
-          {/* Info rows */}
+        {/* Update status feedback */}
+        {status === STATUS.UP_TO_DATE && (
           <div
-            className="rounded-xl divide-y text-sm"
-            style={{ background: 'var(--color-neutral-50)', borderColor: 'var(--color-neutral-100)' }}
+            className="flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-medium"
+            style={{ background: 'var(--color-success-50, #f0fdf4)', color: '#16a34a' }}
           >
-            <InfoRow label="Versi" value={`v${appVersion}`} />
-            <InfoRow label="Platform" value="Desktop (Tauri)" />
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            Aplikasi sudah versi terbaru.
           </div>
+        )}
 
-          {/* Update status feedback */}
-          {status === STATUS.UP_TO_DATE && (
-            <div
-              className="flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-medium"
-              style={{ background: 'var(--color-success-50, #f0fdf4)', color: '#16a34a' }}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-              Aplikasi sudah versi terbaru.
-            </div>
-          )}
-
-          {status === STATUS.AVAILABLE && updateInfo && (
-            <div
-              className="flex flex-col gap-3 px-4 py-3 rounded-xl text-sm"
-              style={{ background: 'var(--color-primary-50, #eff6ff)', color: 'var(--color-primary)' }}
-            >
-              <p className="font-semibold">Pembaruan tersedia: v{updateInfo.version}</p>
-              {updateInfo.notes && (
-                <p className="text-xs opacity-80 whitespace-pre-line">{updateInfo.notes}</p>
-              )}
-              <button
-                onClick={handleInstall}
-                className="btn-primary py-2 rounded-lg font-semibold text-sm"
-              >
-                Instal & Restart
-              </button>
-            </div>
-          )}
-
-          {status === STATUS.INSTALLING && (
-            <div
-              className="flex items-center gap-2 px-4 py-3 rounded-xl text-sm"
-              style={{ background: 'var(--color-primary-50, #eff6ff)', color: 'var(--color-primary)' }}
-            >
-              <Spinner /> Mengunduh & menginstal…
-            </div>
-          )}
-
-          {status === STATUS.ERROR && (
-            <div
-              className="px-4 py-3 rounded-xl text-sm"
-              style={{ background: 'var(--color-error-50, #fef2f2)', color: 'var(--color-error, #dc2626)' }}
-            >
-              {errorMsg}
-            </div>
-          )}
-
-          {/* Check for updates button */}
-          <button
-            onClick={handleCheckUpdate}
-            disabled={checking || installing}
-            className="w-full py-3 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
-            style={{
-              background: 'var(--color-neutral-100)',
-              color: 'var(--color-neutral-700)',
-            }}
+        {status === STATUS.AVAILABLE && updateInfo && (
+          <div
+            className="flex flex-col gap-3 px-4 py-3 rounded-xl text-sm"
+            style={{ background: 'var(--color-primary-50, #eff6ff)', color: 'var(--color-primary)' }}
           >
-            {checking ? <><Spinner /> Memeriksa…</> : 'Periksa Pembaruan'}
-          </button>
-        </div>
+            <p className="font-semibold">Pembaruan tersedia: v{updateInfo.version}</p>
+            {updateInfo.notes && (
+              <p className="text-xs opacity-80 whitespace-pre-line">{updateInfo.notes}</p>
+            )}
+            <button
+              onClick={handleInstall}
+              className="btn-primary py-2 rounded-lg font-semibold text-sm"
+            >
+              Instal & Restart
+            </button>
+          </div>
+        )}
+
+        {status === STATUS.INSTALLING && (
+          <div
+            className="flex items-center gap-2 px-4 py-3 rounded-xl text-sm"
+            style={{ background: 'var(--color-primary-50, #eff6ff)', color: 'var(--color-primary)' }}
+          >
+            <Spinner /> Mengunduh & menginstal…
+          </div>
+        )}
+
+        {status === STATUS.ERROR && (
+          <div
+            className="px-4 py-3 rounded-xl text-sm"
+            style={{ background: 'var(--color-error-50, #fef2f2)', color: 'var(--color-error, #dc2626)' }}
+          >
+            {errorMsg}
+          </div>
+        )}
+
+        {/* Check for updates button */}
+        <button
+          onClick={handleCheckUpdate}
+          disabled={checking || installing}
+          className="w-full py-3 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+          style={{
+            background: 'var(--color-neutral-100)',
+            color: 'var(--color-neutral-700)',
+          }}
+        >
+          {checking ? <><Spinner /> Memeriksa…</> : 'Periksa Pembaruan'}
+        </button>
       </div>
-    </div>
+    </Modal>
   );
 }
 

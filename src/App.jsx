@@ -1,14 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import ownizeLogo from './assets/ownize_logo.png';
-import { AppProvider } from './store/AppContext';
+import { AppProvider, useApp } from './store/AppContext';
 import StepIndicator from './components/common/StepIndicator';
 import FaceScan from './components/FaceScan/FaceScan';
 import Gallery from './components/Gallery/Gallery';
 import Download from './components/Download/Download';
 import SettingsModal from './components/Settings/SettingsModal';
 import AboutModal from './components/Settings/AboutModal';
-import { useApp } from './store/AppContext';
 
 const ROUTE_STEP = {
   '/': 0,
@@ -23,15 +22,11 @@ function Layout() {
   const { state } = useApp();
   const isConfigured = !!(state.deviceConfig.unit && state.deviceConfig.outlet);
 
-  const [showSettings, setShowSettings] = useState(false);
-  const [showAbout, setShowAbout] = useState(false);
-
-  // Force settings open on first run when config is missing
-  useEffect(() => {
-    if (!isConfigured) setShowSettings(true);
-  }, [isConfigured]);
-
   const forced = !isConfigured;
+
+  // Opens by itself on first run, when config is missing
+  const [showSettings, setShowSettings] = useState(forced);
+  const [showAbout, setShowAbout] = useState(false);
 
   return (
     <div className="min-h-screen flex flex-col" style={{ background: 'var(--color-neutral-50)' }}>
@@ -46,9 +41,7 @@ function Layout() {
       >
         {/* Brand mark */}
         <div className="flex items-center min-w-36">
-          <div
-            className="w-20 h-20 flex items-center justify-center text-xl font-black text-white"
-          >
+          <div className="w-20 h-20">
             <img src={ownizeLogo} alt="Ownize" className="w-full h-full object-contain" />
           </div>
           <div>

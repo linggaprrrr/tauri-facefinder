@@ -12,19 +12,13 @@ function loadDeviceConfig() {
 }
 
 const initialState = {
-  capturedFace: null,       // base64 image from webcam
   photos: [],               // matched photos from API
-  selectedPhotos: [],       // photos added to cart
-  editingPhoto: null,       // photo currently open in editor
-  order: null,              // order details after payment
+  selectedPhotos: [],       // photos picked for download
   deviceConfig: loadDeviceConfig(), // persisted unit + outlet selection
-  photoEdits: {},           // { [photoId]: { elements, filters, frame, dataUrl } }
 };
 
 function reducer(state, action) {
   switch (action.type) {
-    case 'SET_CAPTURED_FACE':
-      return { ...state, capturedFace: action.payload };
     case 'SET_PHOTOS':
       return { ...state, photos: action.payload };
     case 'TOGGLE_PHOTO': {
@@ -36,15 +30,6 @@ function reducer(state, action) {
           : [...state.selectedPhotos, action.payload],
       };
     }
-    case 'SET_EDITING_PHOTO':
-      return { ...state, editingPhoto: action.payload };
-    case 'SET_ORDER':
-      return { ...state, order: action.payload };
-    case 'SET_PHOTO_EDIT':
-      return {
-        ...state,
-        photoEdits: { ...state.photoEdits, [action.payload.id]: action.payload.data },
-      };
     case 'SET_DEVICE_CONFIG': {
       localStorage.setItem('deviceConfig', JSON.stringify(action.payload));
       return { ...state, deviceConfig: action.payload };

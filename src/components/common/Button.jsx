@@ -1,6 +1,6 @@
 /**
  * Kiosk-optimized button.
- * variant  → primary (blue CTA) | secondary (orange) | ghost | danger
+ * variant  → primary (blue CTA) | ghost
  * size     → md (default, 48px min) | lg (64px, hero actions)
  */
 export default function Button({
@@ -10,7 +10,6 @@ export default function Button({
   size = 'md',
   disabled,
   className = '',
-  type = 'button',
 }) {
   const base = [
     'inline-flex items-center justify-center gap-2',
@@ -21,7 +20,7 @@ export default function Button({
 
   return (
     <button
-      type={type}
+      type="button"
       className={`${base} btn-${variant} ${className}`}
       onClick={onClick}
       disabled={disabled}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../store/AppContext';
 import PhotoCard from './PhotoCard';
@@ -9,7 +9,6 @@ export default function Gallery() {
   const { state, dispatch } = useApp();
   const navigate = useNavigate();
   const { photos, selectedPhotos } = state;
-  const ratioRequests = useRef(new Set());
 
   const configuredOutlet = state.deviceConfig?.outlet?.name ?? null;
 
@@ -25,63 +24,19 @@ export default function Gallery() {
 
   const [activeOutlet, setActiveOutlet] = useState('All');
   const [previewPhoto, setPreviewPhoto] = useState(null);
-  const [photoRatios, setPhotoRatios] = useState({});
 
   const visiblePhotos = useMemo(
     () => activeOutlet === 'All' ? basePhotos : basePhotos.filter((p) => p.outlet_name === activeOutlet),
     [basePhotos, activeOutlet]
   );
 
-  useEffect(() => {
-    let cancelled = false;
-
-    visiblePhotos.forEach((photo) => {
-      if (photoRatios[photo.id] || ratioRequests.current.has(photo.id) || !photo.thumbnail) {
-        return;
-      }
-
-      ratioRequests.current.add(photo.id);
-
-      const img = new Image();
-      img.decoding = 'async';
-      img.onload = () => {
-        ratioRequests.current.delete(photo.id);
-        if (cancelled || !img.naturalWidth || !img.naturalHeight) return;
-
-        setPhotoRatios((current) => {
-          if (current[photo.id]) return current;
-          return {
-            ...current,
-            [photo.id]: img.naturalWidth / img.naturalHeight,
-          };
-        });
-      };
-      img.onerror = () => {
-        ratioRequests.current.delete(photo.id);
-      };
-      img.src = photo.thumbnail;
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [visiblePhotos, photoRatios]);
-
-  function handleToggle(photo) {
-    dispatch({ type: 'TOGGLE_PHOTO', payload: photo });
-  }
-
-  function handleRatioChange(photoId, ratio) {
-    if (!ratio) return;
-
-    setPhotoRatios((current) => {
-      if (current[photoId] === ratio) return current;
-      return { ...current, [photoId]: ratio };
-    });
-  }
+  const handleToggle = useCallback(
+    (photo) => dispatch({ type: 'TOGGLE_PHOTO', payload: photo }),
+    [dispatch]
+  );
 
   return (
-    <div className="flex flex-col h-full gap-5 max-w-8xl mx-auto w-full">
+    <div className="flex flex-col h-full gap-5 mx-auto w-full">
       {/* Page header */}
       <div className="flex items-center justify-between">
         <div>
@@ -118,15 +73,13 @@ export default function Gallery() {
       )}
 
       {/* Photo masonry */}
-      <div className="gallery-masonry flex-1 overflow-y-auto pb-4 no-scrollbar">
+      <div className="columns-1 sm:columns-3 lg:columns-4 xl:columns-5 2xl:columns-8 gap-4 flex-1 overflow-y-auto pb-4 no-scrollbar">
         {visiblePhotos.map((photo) => (
           <PhotoCard
             key={photo.id}
             photo={photo}
-            aspectRatio={photoRatios[photo.id]}
             selected={selectedPhotos.some((p) => p.id === photo.id)}
             onPreview={setPreviewPhoto}
-            onRatioChange={handleRatioChange}
             onToggle={handleToggle}
           />
         ))}

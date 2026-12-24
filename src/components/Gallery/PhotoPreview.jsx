@@ -1,8 +1,6 @@
 import { useEffect, useCallback } from 'react';
-import { usePhotoCache } from '../../hooks/usePhotoCache';
 
 export default function PhotoPreview({ photo, photos, onClose, onNavigate, selected, onToggleSelect }) {
-  const cachedUrl = usePhotoCache(photo.url ?? photo.thumbnail);
   const currentIndex = photos.findIndex((p) => p.id === photo.id);
 
   const goPrev = useCallback(() => {

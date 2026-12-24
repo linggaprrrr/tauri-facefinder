@@ -1,13 +1,9 @@
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8001';
-const KIOSK_API_KEY = import.meta.env.VITE_KIOSK_API_KEY ?? '';
 
-function base64ToBlob(base64) {
-  const [meta, data] = base64.split(',');
-  const mime = meta.match(/:(.*?);/)[1];
-  const bytes = atob(data);
-  const buf = new Uint8Array(bytes.length);
-  for (let i = 0; i < bytes.length; i++) buf[i] = bytes.charCodeAt(i);
-  return new Blob([buf], { type: mime });
+async function request(path, init) {
+  const res = await fetch(`${API_BASE}${path}`, init);
+  if (!res.ok) throw new Error(`API error ${res.status}`);
+  return res.json();
 }
 
 function similarityLabel(score) {
@@ -18,100 +14,35 @@ function similarityLabel(score) {
 
 // Call the real face-search API, returns matched photos
 export async function scanFace(base64Image) {
-  const blob = base64ToBlob(base64Image);
+  const blob = await (await fetch(base64Image)).blob(); // data: URL
   const form = new FormData();
   form.append('file', blob, 'face.jpg');
   form.append('radius', '0.50');
   form.append('top_k', '50');
   form.append('collection_name', 'face_embeddings');
 
-  const res = await fetch(`${API_BASE}/faces/search-by-face`, {
-    method: 'POST',
-    body: form,
-  });
+  const json = await request('/faces/search-by-face', { method: 'POST', body: form });
 
-  if (!res.ok) throw new Error(`API error ${res.status}`);
-  const json = await res.json();
-
-  const photos = (json.data ?? []).map((item) => ({
+  return (json.data ?? []).map((item) => ({
     id: item.photo_face_id,
-    photo_id: item.photo_id,
     filename: item.filename,
     url: item.original_path,
     thumbnail: item.thumbnail_path,
-    similarity: item.similarity,
     label: similarityLabel(item.similarity),
     outlet_name: item.outlet_name ?? 'Unknown',
     bounding_box: item.bounding_box,
-    uploaded_at: item.uploaded_at,
     price: item.photo_price ?? 0,
   }));
-
-  return { photos };
 }
 
 // Fetch all units
 export async function getUnits() {
-  const res = await fetch(`${API_BASE}/units/?page=1&limit=100`);
-  if (!res.ok) throw new Error(`API error ${res.status}`);
-  const json = await res.json();
+  const json = await request('/units/?page=1&limit=100');
   return json.data ?? [];
 }
 
 // Fetch outlets for a given unit
 export async function getOutletsByUnit(unitId) {
-  const res = await fetch(`${API_BASE}/outlets/get-outlets-by-unit/${unitId}`);
-  if (!res.ok) throw new Error(`API error ${res.status}`);
-  const json = await res.json();
+  const json = await request(`/outlets/get-outlets-by-unit/${unitId}`);
   return json.outlets ?? [];
-}
-
-// Create kiosk transaction — returns full transaction object from backend
-export async function createTransaction({ outletId, photos }) {
-  const res = await fetch(`${API_BASE}/transactions/kiosk/pay`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'api-key': KIOSK_API_KEY },
-    body: JSON.stringify({
-      device_id: outletId,
-      photos: photos.map((p) => ({ photo_id: p.photo_id })),
-    }),
-  });
-
-  if (!res.ok) {
-    let detail = `Server error ${res.status}`;
-    try {
-      const body = await res.json();
-      detail = body.detail ?? body.message ?? body.error ?? JSON.stringify(body);
-    } catch { /* non-JSON body, keep default */ }
-    throw new Error(detail);
-  }
-
-  const json = await res.json();
-  // Backend wraps the transaction: { transaction: {...}, payment_url, token_id, ... }
-  // Flatten so callers get one consistent object
-  return {
-    ...(json.transaction ?? json),
-    payment_url: json.payment_url ?? json.transaction?.payment_url,
-    token_id: json.token_id,
-    payment_due_minutes: json['doku response']?.payment?.payment_due_date ?? 5,
-  };
-}
-
-// Get transaction status by ID
-export async function getTransaction(transactionId) {
-  const res = await fetch(`${API_BASE}/transactions/${transactionId}`, {
-    headers: { 'api-key': KIOSK_API_KEY },
-  });
-  if (!res.ok) throw new Error(`API error ${res.status}`);
-  return res.json();
-}
-
-// Cancel a pending transaction
-export async function cancelTransaction(transactionId) {
-  const res = await fetch(`${API_BASE}/transactions/${transactionId}/cancel`, {
-    method: 'PATCH',
-    headers: { 'api-key': KIOSK_API_KEY },
-  });
-  if (!res.ok) throw new Error(`Cancel error ${res.status}`);
-  return res.json();
 }
